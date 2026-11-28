@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Identidad AA01</title>
+  <style>
+    :root{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#172033;background:#f3f6fb}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:1.5rem}
+    main{width:min(100%,520px);background:#fff;border:1px solid #e3e9f2;border-radius:22px;padding:2.3rem;box-shadow:0 24px 70px #1b376018}
+    .eyebrow{font-size:.76rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:#267a68}
+    h1{font-size:clamp(1.8rem,6vw,2.5rem);line-height:1.1;margin:.7rem 0;color:#15243b}
+    p{line-height:1.65;color:#58667b}
+    a.button{display:flex;align-items:center;justify-content:center;gap:.7rem;margin:1.7rem 0 1rem;padding:1rem 1.2rem;border-radius:12px;background:#1c5caa;color:white;text-decoration:none;font-weight:750;transition:background .15s ease}
+    a.button:hover{background:#174b8b}
+    .g{display:grid;place-items:center;width:1.5rem;height:1.5rem;background:#fff;color:#4285f4;border-radius:50%;font-weight:900}
+    .note{margin-top:1.5rem;padding-top:1.2rem;border-top:1px solid #e8edf4;font-size:.9rem}
+    code{font-size:.86em;background:#f0f3f8;padding:.12rem .35rem;border-radius:5px}
+  </style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">AA01 · Seguridad distribuida</div>
+  <h1>Portal de identidad</h1>
+  <p>Autenticación segura para el sistema distribuido de gestión comercial. Inicia sesión con tu cuenta de Google para validar tu identidad y obtener un token de acceso propio de la aplicación.</p>
+  <a class="button" href="/api/auth/google"><span class="g">G</span> Ingresar con Google</a>
+  <p class="note">La identidad externa se valida mediante OpenID Connect. Auth.Api emite el JWT local después de validar la respuesta de Google. Para iniciar sesión con correo y contraseña o ejecutar las pruebas, utiliza los endpoints documentados en el README y la colección Postman.</p>
+</main>
+</body>
+</html>

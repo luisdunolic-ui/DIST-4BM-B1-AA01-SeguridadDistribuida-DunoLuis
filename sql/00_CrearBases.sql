@@ -1,0 +1,11 @@
+IF DB_ID(N'AuthDB') IS NULL
+    CREATE DATABASE AuthDB;
+GO
+
+IF DB_ID(N'UsuariosDB') IS NULL
+    CREATE DATABASE UsuariosDB;
+GO
+
+IF DB_ID(N'NotificacionesDB') IS NULL
+    CREATE DATABASE NotificacionesDB;
+GO

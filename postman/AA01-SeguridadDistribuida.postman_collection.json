@@ -1,0 +1,1101 @@
+{
+  "info": {
+    "_postman_id": "e1f3b7a9-2a12-4a7b-9cc3-8dbeaa010001",
+    "name": "AA01 - Seguridad Distribuida (16 casos)",
+    "description": "Colección ordenada en 16 carpetas, una por caso de la guía AA01. No contiene secretos. Completar variables locales. Los flujos Google y SMTP requieren evidencias reales desde navegador y bandeja de correo.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "authBase",
+      "value": "https://localhost:7101",
+      "type": "string"
+    },
+    {
+      "key": "usersBase",
+      "value": "https://localhost:7201",
+      "type": "string"
+    },
+    {
+      "key": "notificationsBase",
+      "value": "https://localhost:7301",
+      "type": "string"
+    },
+    {
+      "key": "clienteNombre",
+      "value": "Cliente de prueba AA01",
+      "type": "string"
+    },
+    {
+      "key": "clienteEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "clientePassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "clienteToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "expiredToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "recoveryToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "clienteId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otherUserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nombrePruebaFallo",
+      "value": "Cliente prueba caída",
+      "type": "string"
+    },
+    {
+      "key": "emailPruebaFallo",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nombrePruebaLatencia",
+      "value": "Cliente prueba timeout",
+      "type": "string"
+    },
+    {
+      "key": "emailPruebaLatencia",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Caso 1 - Registrar Cliente válido",
+      "description": "Identidad AuthDB, rol Cliente y perfil UsuariosDB deben persistir.",
+      "item": [
+        {
+          "name": "Registrar Cliente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/register",
+            "description": "Devuelve 201 solo después de crear el perfil.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"{{clienteNombre}}\",\n  \"email\": \"{{clienteEmail}}\",\n  \"password\": \"{{clientePassword}}\",\n  \"confirmPassword\": \"{{clientePassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Registro válido', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code===201) pm.environment.set('clienteId',pm.response.json().usuarioId);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Caso 2 - Correo duplicado o datos inválidos",
+      "description": "Reutiliza el correo del caso 1; no debe crear duplicados.",
+      "item": [
+        {
+          "name": "Registrar correo duplicado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/register",
+            "description": "Ejecutar después del caso 1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Cliente duplicado\",\n  \"email\": \"{{clienteEmail}}\",\n  \"password\": \"{{clientePassword}}\",\n  \"confirmPassword\": \"{{clientePassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Duplicado rechazado', () => pm.expect(pm.response.code).to.be.oneOf([400,409]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Caso 3 - Login local correcto y erróneo",
+      "description": "Ejecutar las dos solicitudes. Repetir la negativa hasta cinco intentos para demostrar bloqueo.",
+      "item": [
+        {
+          "name": "Login correcto",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/login",
+            "description": "Guarda el JWT en clienteToken.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{clienteEmail}}\",\n  \"password\": \"{{clientePassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login correcto', () => pm.response.to.have.status(200));",
+                  "if(pm.response.code===200) pm.environment.set('clienteToken',pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login incorrecto",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/login",
+            "description": "Usar contraseña equivocada en una cuenta de prueba; repetir cinco veces.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{clienteEmail}}\",\n  \"password\": \"ClaveErronea-para-prueba\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login incorrecto rechazado', () => pm.expect(pm.response.code).to.be.oneOf([401,423]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Caso 4 - Perfil sin token o con JWT vencido",
+      "description": "Consultar y modificar perfil propio con JWT válido; además, confirmar rechazo sin token y con token vencido.",
+      "item": [
+        {
+          "name": "Consultar perfil propio con JWT vigente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clienteToken}}"
+              }
+            ],
+            "url": "{{usersBase}}/api/perfiles/me",
+            "description": "Con el JWT nuevo obtenido en el caso 3, debe devolver el perfil del propio usuario."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Perfil propio autorizado',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Modificar perfil propio",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clienteToken}}"
+              }
+            ],
+            "url": "{{usersBase}}/api/perfiles/me",
+            "description": "El Cliente puede editar únicamente los campos definidos para su perfil.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Cliente AA01 actualizado\",\n  \"phone\": \"0991234567\",\n  \"address\": \"Quito, Ecuador\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Perfil propio actualizado',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Perfil sin JWT",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{usersBase}}/api/perfiles/me",
+            "description": "No incluir Authorization."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sin token = 401',()=>pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Perfil con JWT vencido",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{expiredToken}}"
+              }
+            ],
+            "url": "{{usersBase}}/api/perfiles/me",
+            "description": "Colocar un JWT realmente expirado en expiredToken (vigencia: 15 minutos)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('JWT vencido = 401',()=>pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Caso 5 - Cliente consulta perfil ajeno o ruta administrativa",
+      "description": "Ejecutar como Cliente. Para el GET por id usa un UserId diferente al suyo.",
+      "item": [
+        {
+          "name": "Perfil ajeno",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clienteToken}}"
+              }
+            ],
+            "url": "{{usersBase}}/api/perfiles/{{otherUserId}}",
+            "description": "Debe denegar acceso al recurso ajeno."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Acceso ajeno denegado',()=>pm.expect(pm.response.code).to.be.oneOf([403,404]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar perfiles como Cliente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clienteToken}}"
+              }
+            ],
+            "url": "{{usersBase}}/api/perfiles",
+            "description": "La operación requiere Administrador."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Ruta administrativa denegada',()=>pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Caso 6 - Administrador modifica rol y estado",
+      "description": "Usar adminToken; revisar AuthDB y volver a iniciar sesión para obtener roles nuevos. Ejecuta primero el login del Administrador; al final se restaura Cliente y se actualiza clienteToken para las pruebas posteriores.",
+      "item": [
+        {
+          "name": "Login del administrador",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/login",
+            "description": "Completa adminEmail y adminPassword en el entorno local con las credenciales definidas en User Secrets. El token queda en adminToken.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login administrador',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200) pm.environment.set('adminToken',pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cambiar rol",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/admin/users/{{clienteId}}/role",
+            "description": "El rol solo puede ser Cliente o Administrador.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"Administrador\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cambio de rol aceptado',()=>pm.expect(pm.response.code).to.be.oneOf([200,409]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deshabilitar cuenta",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/admin/users/{{clienteId}}/status",
+            "description": "La cuenta deshabilitada debe dejar de pasar validación JWT.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cambio de estado procesado',()=>pm.expect(pm.response.code).to.be.oneOf([200,409]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Habilitar cuenta",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/admin/users/{{clienteId}}/status",
+            "description": "Solo después de verificar que el perfil está provisionado.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cuenta habilitada',()=>pm.expect(pm.response.code).to.be.oneOf([200,409]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Restaurar rol Cliente",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/admin/users/{{clienteId}}/role",
+            "description": "Restaura el rol para que las pruebas posteriores continúen con un Cliente normal.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"Cliente\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rol Cliente restaurado',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Cliente con rol actualizado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/login",
+            "description": "Emite un JWT nuevo después del cambio de rol; reemplaza el token que quedó obsoleto.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{clienteEmail}}\",\n  \"password\": \"{{clientePassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login Cliente actualizado',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200) pm.environment.set('clienteToken',pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Caso 7 - Inicio de sesión real con Google",
+      "description": "Abrir la URL en un navegador normal, realizar consentimiento e inspeccionar JSON del callback. Tras el callback real, copia accessToken manualmente a googleToken en el entorno local para las pruebas protegidas.",
+      "item": [
+        {
+          "name": "Iniciar Google OIDC",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{authBase}}/api/auth/google",
+            "description": "Requiere ClientId y ClientSecret de Google en User Secrets; no usar solo Postman."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Inicio OIDC o configuración pendiente',()=>pm.expect(pm.response.code).to.be.oneOf([302,503]));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableFollowRedirects": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Caso 8 - Rechazar respuesta/token Google inválido",
+      "description": "Enviar un callback OIDC manipulado sin cookie de correlación. El middleware debe rechazar la respuesta y no emitir un JWT local.",
+      "item": [
+        {
+          "name": "Abrir flujo de prueba Google",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{authBase}}/signin-google?code=invalid&state=invalid",
+            "description": "Ejecutar sin iniciar previamente un flujo Google válido en ese navegador. El middleware OIDC debe rechazar la respuesta por estado/correlación inválidos; no debe llegar al callback de aplicación ni emitir JWT.",
+            "name": "Callback Google con state/code inválidos"
+          },
+          "protocolProfileBehavior": {
+            "disableFollowRedirects": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Callback OIDC inválido rechazado',()=>pm.expect(pm.response.code).to.be.oneOf([400,401,500]));",
+                  "pm.test('No se emitió JWT local',()=>pm.expect(pm.response.text()).not.to.include('accessToken'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Caso 9 - Recuperación por correo real",
+      "description": "Usar cuenta registrada y buzón real. No se debe poder inferir si el correo existe.",
+      "item": [
+        {
+          "name": "Solicitar recuperación",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/forgot-password",
+            "description": "La respuesta siempre debe ser genérica. Revisar correo real.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{clienteEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Respuesta genérica',()=>pm.response.to.have.status(200));",
+                  "pm.test('Sin token en respuesta',()=>pm.expect(pm.response.text()).not.to.include('token'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Caso 10 - Restablecer con token válido",
+      "description": "Tomar el token del fragmento URL del correo recibido; no exportarlo ni guardarlo en colección compartida.",
+      "item": [
+        {
+          "name": "Restablecer contraseña",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/reset-password",
+            "description": "Completar recoveryToken y newPassword localmente con el token del correo real.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{clienteEmail}}\",\n  \"token\": \"{{recoveryToken}}\",\n  \"newPassword\": \"{{newPassword}}\",\n  \"confirmPassword\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Restablecimiento válido',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Caso 11 - Token vencido, alterado o reutilizado",
+      "description": "Probar el token después de expirar, alterado y reutilizado después de un éxito.",
+      "item": [
+        {
+          "name": "Reutilizar token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/reset-password",
+            "description": "Después de usarlo con éxito, repetir la misma solicitud; debe ser rechazado.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{clienteEmail}}\",\n  \"token\": \"{{recoveryToken}}\",\n  \"newPassword\": \"{{newPassword}}\",\n  \"confirmPassword\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token reutilizado rechazado',()=>pm.expect(pm.response.code).to.be.oneOf([400,401]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token alterado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/reset-password",
+            "description": "Cambiar un carácter del token local; debe ser rechazado.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{clienteEmail}}\",\n  \"token\": \"{{recoveryToken}}ALTERADO\",\n  \"newPassword\": \"{{newPassword}}\",\n  \"confirmPassword\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token alterado rechazado',()=>pm.expect(pm.response.code).to.be.oneOf([400,401]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Caso 12 - Detener Usuarios.Api durante el registro",
+      "description": "Detener Usuarios.Api y ejecutar un registro nuevo. Debe quedar pendiente y deshabilitado, nunca exitoso.",
+      "item": [
+        {
+          "name": "Registrar con Usuarios.Api detenida",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/register",
+            "description": "Ejecutar mientras Usuarios.Api está apagada. Esperado HTTP 503 con PROFILE_PROVISIONING_PENDING.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"{{nombrePruebaFallo}}\",\n  \"email\": \"{{emailPruebaFallo}}\",\n  \"password\": \"{{clientePassword}}\",\n  \"confirmPassword\": \"{{clientePassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cuenta queda pendiente y registro 503',()=>pm.response.to.have.status(503));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Caso 13 - Detener Notificaciones.Api durante recuperación",
+      "description": "Detener Notificaciones.Api y pedir recuperación para un correo registrado.",
+      "item": [
+        {
+          "name": "Recuperar con Notificaciones.Api detenida",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/forgot-password",
+            "description": "Esperado: respuesta genérica sin token ni enlace; revisar logs (solo metadatos).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{clienteEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Respuesta genérica aun cuando servicio cae',()=>pm.response.to.have.status(200));",
+                  "pm.test('No muestra token',()=>pm.expect(pm.response.text()).not.to.include('token'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Caso 14 - Simular latencia superior al Timeout",
+      "description": "Solo en Development, establecer `Development:TestDelayMilliseconds=7000` en Usuarios.Api mientras Auth.Api tiene Timeout 5 s; registrar un cliente de prueba. Restaurar valor a 0.",
+      "item": [
+        {
+          "name": "Registro durante latencia",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/register",
+            "description": "Con la demora configurada, se espera 503 por client-timeout y la identidad debe permanecer deshabilitada.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"{{nombrePruebaLatencia}}\",\n  \"email\": \"{{emailPruebaLatencia}}\",\n  \"password\": \"{{clientePassword}}\",\n  \"confirmPassword\": \"{{clientePassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Timeout HTTP controlado',()=>pm.response.to.have.status(503));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Caso 15 - Consumir Notificaciones.Api sin autorización",
+      "description": "Enviar solicitud al endpoint interno sin cabecera X-Internal-Api-Key. No debe enviarse correo.",
+      "item": [
+        {
+          "name": "Intento sin clave interna",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{notificationsBase}}/api/notificaciones/email",
+            "description": "No agregues X-Internal-Api-Key. Esperado HTTP 401.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to\": \"destinatario@ejemplo.invalid\",\n  \"subject\": \"Prueba no autorizada\",\n  \"htmlBody\": \"<p>Este mensaje no debe enviarse.</p>\",\n  \"textBody\": \"Este mensaje no debe enviarse.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Bloqueado sin autorización interna',()=>pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Caso 16 - Cambio de contraseña con contraseña actual incorrecta",
+      "description": "La contraseña actual incorrecta debe ser rechazada y el login con la contraseña vigente (establecida en el caso 10) debe seguir funcionando.",
+      "item": [
+        {
+          "name": "Cambiar contraseña con actual incorrecta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clienteToken}}"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/change-password",
+            "description": "Esperado HTTP 400; no debe cambiar el hash.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"EstaNoEsLaClaveActual-123!\",\n  \"newPassword\": \"NuevaClaveSegura-123!\",\n  \"confirmPassword\": \"NuevaClaveSegura-123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Contraseña actual incorrecta rechazada',()=>pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar que la contraseña vigente no cambió",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authBase}}/api/auth/login",
+            "description": "Usa la contraseña que quedó vigente tras el caso 10. Debe seguir permitiendo login después del intento fallido de cambio.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{clienteEmail}}\",\n  \"password\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Hash actual no se modificó',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
